@@ -1,0 +1,19 @@
+---
+# Level 0 of _calibration_liquid_static: the package defaults of a procedure in the v3 config shape. A
+# procedure run resolves package < procedures.<p>.settings < preset < --set; the valves
+# come from the box. task.yaml beside it is the v2 form, read by the v2 code path until
+# the cutover; the two hold the same values in their own units.
+schema_version: 3
+procedures:
+  calibrate_liquid_static:
+    version: 1
+    requires: [bpod, box, scale]
+    settings:
+      VALVE_TIME_MIN: 0.01
+      VALVE_TIME_MAX: 0.1
+      VALVE_TIME_STEP: 0.02
+      N_DROPS: 400
+      INTER_PULSE_INTERVAL: 0.15
+      SETTLE_TIME_S: 1.0
+      OUTLIER_SIGMA_THRESHOLD: 2.5
+      force_save_calibration: false

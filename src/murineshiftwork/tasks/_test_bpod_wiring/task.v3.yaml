@@ -1,0 +1,16 @@
+---
+# Level 0 of _test_bpod_wiring: the package defaults in the v3 config shape, the lowest settings
+# level (below machine, setup, task, subject and run). task.yaml beside it is the v2 form,
+# read by the v2 code path until the cutover; the two hold the same values.
+schema_version: 3
+tasks:
+  _test_bpod_wiring:
+    version: 1
+    requires: [bpod]
+    settings:
+      tasks:
+        _test_bpod_wiring:
+          PORTS: [1, 2, 3, 4, 5, 6, 7, 8]
+          PWM_INTENSITY: 255
+          TTL_BNC_CHANNEL: 1
+          TTL_PULSE_DURATION_S: 0.01

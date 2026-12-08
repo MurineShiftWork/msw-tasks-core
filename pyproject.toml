@@ -17,6 +17,8 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "msw-core>=1.0.4",
+    "msw-io",
+    "pydantic>=2",
     "pybpod-api",
     "numpy",
     "tqdm",
@@ -58,6 +60,23 @@ _test_ttl_barcodes = "murineshiftwork.tasks._test_ttl_barcodes.task"
 _test_ttl_outputs = "murineshiftwork.tasks._test_ttl_outputs.task"
 _test_barcode_iti = "murineshiftwork.tasks._test_barcode_iti.task"
 _test_video = "murineshiftwork.tasks._test_video.task"
+
+# Settings model and level-0 defaults per task (config v3). The modules import only
+# pydantic and msw-io, so a host without the hardware stack can validate any task.
+[project.entry-points."msw.task_models"]
+_calibration_liquid_dynamic = "murineshiftwork.tasks._calibration_liquid_dynamic.model:TASK_MODEL"
+_calibration_liquid_static = "murineshiftwork.tasks._calibration_liquid_static.model:TASK_MODEL"
+_calibration_sound_latency = "murineshiftwork.tasks._calibration_sound_latency.model:TASK_MODEL"
+_test_bpod_connect = "murineshiftwork.tasks._test_bpod_connect.model:TASK_MODEL"
+_test_bpod_wiring = "murineshiftwork.tasks._test_bpod_wiring.model:TASK_MODEL"
+_test_flush_valves = "murineshiftwork.tasks._test_flush_valves.model:TASK_MODEL"
+_test_minimal_task = "murineshiftwork.tasks._test_minimal_task.model:TASK_MODEL"
+_test_pulsepal_connect = "murineshiftwork.tasks._test_pulsepal_connect.model:TASK_MODEL"
+_test_stage_move = "murineshiftwork.tasks._test_stage_move.model:TASK_MODEL"
+_test_ttl_barcodes = "murineshiftwork.tasks._test_ttl_barcodes.model:TASK_MODEL"
+_test_ttl_outputs = "murineshiftwork.tasks._test_ttl_outputs.model:TASK_MODEL"
+_test_barcode_iti = "murineshiftwork.tasks._test_barcode_iti.model:TASK_MODEL"
+_test_video = "murineshiftwork.tasks._test_video.model:TASK_MODEL"
 
 # ---------------------------------------------------------------------------
 # Build
