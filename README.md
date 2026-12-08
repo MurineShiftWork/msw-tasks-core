@@ -51,7 +51,7 @@ equal through the flat view.
   block that keeps the v2 key names, only the shared keys and units renamed, and the way back
   to the v2 keys the task code reads.
 
-These modules import only pydantic and msw-io, so a host without the hardware stack can
+These modules import only pydantic and the config models, so a host without the hardware stack can
 validate any installed task.
 
 ## Development
