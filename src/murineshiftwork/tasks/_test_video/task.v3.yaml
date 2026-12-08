@@ -1,0 +1,11 @@
+---
+# Level 0 of _test_video: the package defaults in the v3 config shape, the lowest settings
+# level (below machine, setup, task, subject and run). The task has no settings of its own.
+schema_version: 3
+tasks:
+  _test_video:
+    version: 1
+    requires: [bpod, cameras]
+    settings:
+      tasks:
+        _test_video: {}

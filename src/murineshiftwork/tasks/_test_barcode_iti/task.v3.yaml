@@ -1,0 +1,20 @@
+---
+# Level 0 of _test_barcode_iti: the package defaults in the v3 config shape, the lowest settings
+# level (below machine, setup, task, subject and run). task.yaml beside it is the v2 form,
+# read by the v2 code path until the cutover; the two hold the same values.
+schema_version: 3
+tasks:
+  _test_barcode_iti:
+    version: 1
+    requires: [bpod, box]
+    settings:
+      barcode:
+        bit_duration_s: 0.035
+        init_duration_s: 0.01
+        bits: 37
+      tasks:
+        _test_barcode_iti:
+          n_max_trials: 30
+          ttl_pulse_duration: 0.01
+          inter_trial_interval: [2, 5, 0.5]
+          wait_duration: 1.0

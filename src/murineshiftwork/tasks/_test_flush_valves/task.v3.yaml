@@ -1,0 +1,31 @@
+---
+# Level 0 of _test_flush_valves: the package defaults of a procedure in the v3 config shape. A
+# procedure run resolves package < procedures.<p>.settings < preset < --set; the valves
+# come from the box. task.yaml beside it is the v2 form, read by the v2 code path until
+# the cutover; the two hold the same values in their own units.
+schema_version: 3
+procedures:
+  flush:
+    version: 1
+    requires: [bpod, box]
+    settings:
+      open_s: 0.05
+      cycles: 1
+      pause_s: 1.0
+      sequential: false
+    presets:
+      fill:
+        open_s: 8.0
+        cycles: 3
+        pause_s: 2.0
+        sequential: true
+      wash:
+        open_s: 2.0
+        cycles: 30
+        pause_s: 0.5
+        sequential: true
+      test:
+        open_s: 2.5
+        cycles: 1
+        pause_s: 0.5
+        sequential: true

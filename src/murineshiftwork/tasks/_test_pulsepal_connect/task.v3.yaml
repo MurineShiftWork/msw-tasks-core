@@ -1,0 +1,12 @@
+---
+# Level 0 of _test_pulsepal_connect: the package defaults in the v3 config shape, the lowest settings
+# level (below machine, setup, task, subject and run). task.yaml beside it is the v2 form,
+# read by the v2 code path until the cutover; the two hold the same values.
+schema_version: 3
+tasks:
+  _test_pulsepal_connect:
+    version: 1
+    requires: [pulsepal]
+    settings:
+      tasks:
+        _test_pulsepal_connect: {}
