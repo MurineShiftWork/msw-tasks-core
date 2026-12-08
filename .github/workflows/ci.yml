@@ -58,7 +58,10 @@ jobs:
       # only on the integration branch, not on PyPI. Installed over the synced env and
       # never written to pyproject.toml or uv.lock; remove with the release.
       - name: Install the v3 integration branch of msw-io (temporary)
-        run: uv pip install "msw-io @ git+https://github.com/MurineShiftWork/msw-io@ft/config-v3"
+        # long paths: the clone holds test data deeper than Windows' default limit
+        run: |
+          git config --global core.longpaths true
+          uv pip install "msw-io @ git+https://github.com/MurineShiftWork/msw-io@ft/config-v3"
 
       - name: Run tests
         run: uv run --no-sync pytest
