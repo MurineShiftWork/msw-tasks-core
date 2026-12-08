@@ -140,6 +140,17 @@ def test_a_task_rename_wins_over_a_common_one():
     }
 
 
+def test_a_task_rename_to_a_shared_path_replaces_the_common_one():
+    view = FlatView.for_task(
+        "t", [Rename("video.record", "settings.cameras.record.video")]
+    )
+    settings = {"cameras": {"record": {"video": True}}}
+    assert view.to_flat(settings) == {"video": {"record": True}}
+    assert view.from_flat({"video": {"record": True}}) == settings | {
+        "tasks": {"t": {}}
+    }
+
+
 def test_procedure_view_has_no_shared_keys():
     view = FlatView.for_procedure(
         "flush", [Rename("OPEN_MS", "procedures.flush.settings.open_s", "ms_to_s")]

@@ -276,8 +276,9 @@ class FlatView:
         block: the v3 path of the task's own block, ``settings.tasks.<task>`` or
             ``procedures.<procedure>.settings``. Keys not renamed stay there with
             their v2 name and value.
-        renames: the keys that move or convert; the common ones first, a task's
-            own entry for the same v2 key wins.
+        renames: the keys that move or convert; the common ones first. A task's
+            own entry replaces a common one with the same v2 key or the same v3
+            path, so every v3 value reads back as exactly one v2 key.
         bound: v2 keys that are not settings in v3 (derived at bind, task
             metadata, or dropped). ``from_flat`` leaves them out; ``to_flat``
             does not produce them.
@@ -291,10 +292,13 @@ class FlatView:
         roots = ("settings.tasks.", "procedures.")
         if not self.block.startswith(roots):
             raise ValueError(f"block must start with one of {roots}: {self.block!r}")
-        seen: dict[str, Rename] = {}
-        for rename in self.renames:
-            seen[rename.v2] = rename
-        object.__setattr__(self, "renames", tuple(seen.values()))
+        kept: list[Rename] = []
+        for (
+            rename
+        ) in self.renames:  # a later entry replaces one with the same key or path
+            kept = [r for r in kept if rename.v2 != r.v2 and rename.to != r.to]
+            kept.append(rename)
+        object.__setattr__(self, "renames", tuple(kept))
         object.__setattr__(self, "bound", frozenset(self.bound))
 
     @classmethod
