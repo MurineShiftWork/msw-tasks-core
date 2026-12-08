@@ -19,7 +19,12 @@ from murineshiftwork.config import (
 )
 from murineshiftwork.config.merge import deep_merge
 
-from murineshiftwork.task_models import ENTRY_POINT_GROUP, TaskModel, TaskModelError
+from murineshiftwork.task_models import (
+    ENTRY_POINT_GROUP,
+    TaskModel,
+    TaskModelError,
+    load_task_model,
+)
 
 DIST = distribution("msw-tasks-core")
 EPS = {ep.name: ep for ep in DIST.entry_points if ep.group == ENTRY_POINT_GROUP}
@@ -76,7 +81,9 @@ def test_every_task_registers_a_model():
 
 @pytest.mark.parametrize("name", TASKS)
 def test_entry_point_loads_the_task_model(name):
-    model = _model(name)
+    model = load_task_model(name)
+    assert model.distribution == "msw-tasks-core"
+    assert model.distribution_version == DIST.version
     assert isinstance(model, TaskModel)
     assert model.name == name
     assert model.version is not None

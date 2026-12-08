@@ -257,8 +257,16 @@ def test_modes_are_validated_merged_onto_the_defaults(tmp_path, monkeypatch):
         model.validate_level0()
 
 
-def _fake_entry_points(monkeypatch, *pairs):
-    eps = [EntryPoint(n, v, spec_module.ENTRY_POINT_GROUP) for n, v in pairs]
+class _Dist:
+    def __init__(self, name):
+        self.name, self.version = name, "1.2.3"
+
+
+def _fake_entry_points(monkeypatch, *triples):
+    eps = []
+    for name, value, *dist in triples:
+        ep = EntryPoint(name, value, spec_module.ENTRY_POINT_GROUP)
+        eps.append(ep._for(_Dist(dist[0] if dist else "pkg-a")))
     monkeypatch.setattr(spec_module, "entry_points", lambda group: eps)
 
 
@@ -272,20 +280,41 @@ def test_discovery_leaves_out_broken_registrations_only(monkeypatch):
     )
     models, problems = discover_task_models()
     assert sorted(models) == ["_test_bpod_connect"]
+    model = models["_test_bpod_connect"]
+    assert (model.distribution, model.distribution_version) == ("pkg-a", "1.2.3")
     messages = {p.name: p.message for p in problems}
     assert "ModuleNotFoundError" in messages["broken_import"]
     assert "not a TaskModel" in messages["not_a_model"]
     assert "'_test_bpod_connect'" in messages["wrong_name"]
+    assert not any(p.conflict for p in problems)
 
 
-def test_discovery_reports_duplicates(monkeypatch):
+def test_a_name_registered_twice_is_a_conflict_naming_both(monkeypatch):
     _fake_entry_points(
-        monkeypatch, ("_test_bpod_connect", GOOD), ("_test_bpod_connect", GOOD)
+        monkeypatch,
+        ("_test_bpod_connect", GOOD, "pkg-a"),
+        ("_test_bpod_connect", GOOD, "pkg-b"),
+        ("_test_video", "murineshiftwork.tasks._test_video.model:TASK_MODEL"),
+    )
+    models, problems = discover_task_models()
+    assert sorted(models) == ["_test_video"]
+    (problem,) = problems
+    assert problem.conflict
+    assert problem.distributions == ("pkg-a 1.2.3", "pkg-b 1.2.3")
+    assert "pkg-a 1.2.3" in problem.message and "pkg-b 1.2.3" in problem.message
+    with pytest.raises(TaskModelError, match="pkg-a 1.2.3.*pkg-b 1.2.3"):
+        load_task_model("_test_bpod_connect")
+
+
+def test_a_conflict_is_reported_even_when_one_side_is_broken(monkeypatch):
+    _fake_entry_points(
+        monkeypatch,
+        ("_test_bpod_connect", GOOD, "pkg-a"),
+        ("_test_bpod_connect", "no_such_module_for_tests:TASK_MODEL", "pkg-b"),
     )
     models, problems = discover_task_models()
     assert models == {}
-    assert len(problems) == 2
-    assert all("more than once" in p.message for p in problems)
+    assert problems[0].conflict
 
 
 def test_load_task_model_fails_for_that_task_only(monkeypatch):
@@ -294,8 +323,9 @@ def test_load_task_model_fails_for_that_task_only(monkeypatch):
         ("_test_bpod_connect", GOOD),
         ("broken", "no_such_module_for_tests:TASK_MODEL"),
     )
-    assert load_task_model("_test_bpod_connect").name == "_test_bpod_connect"
-    with pytest.raises(TaskModelError, match="task 'broken': cannot load"):
+    loaded = load_task_model("_test_bpod_connect")
+    assert (loaded.name, loaded.distribution) == ("_test_bpod_connect", "pkg-a")
+    with pytest.raises(TaskModelError, match="task 'broken': cannot load .* pkg-a"):
         load_task_model("broken")
     with pytest.raises(TaskModelError, match="no installed package registers"):
         load_task_model("absent")

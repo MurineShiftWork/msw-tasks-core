@@ -28,14 +28,17 @@ A maintenance or calibration task is a procedure: its file holds
 
 Discovery (:func:`discover_task_models`) loads every entry point on its own: one
 that fails to import, loads something else, registers a name twice or ships a level-0
-file that does not validate is reported and left out, and the other tasks load.
+file that does not validate is reported and left out, and the other tasks load. A
+task name registered by two distributions is a conflict naming both; neither is used.
+Every loaded model carries the name and version of the distribution that registered
+it, so a run can record where its task model came from.
 """
 
 from __future__ import annotations
 
 import copy
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from importlib.metadata import entry_points
 from importlib.resources import files
@@ -116,6 +119,8 @@ class TaskModel:
         procedure: the procedure name, for a maintenance or calibration task.
         trial_model: the model of its trial rows.
         level0_file: the level-0 file name inside ``package``.
+        distribution, distribution_version: the installed distribution that
+            registers the task; filled in by discovery, ``None`` before.
     """
 
     name: str
@@ -127,6 +132,8 @@ class TaskModel:
     procedure: str | None = None
     trial_model: type[Trial] = Trial
     level0_file: str = LEVEL0_FILE
+    distribution: str | None = None
+    distribution_version: str | None = None
 
     @classmethod
     def flat_task(
@@ -313,67 +320,105 @@ def _without_tasks(settings: Mapping[str, Any]) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class TaskModelProblem:
-    """An entry point that cannot be used.
+    """A registration that cannot be used.
 
     Attributes:
         name: the entry-point name (the task).
-        entry_point: the entry point's value (``module:attr``).
+        entry_point: the entry point's value (``module:attr``); for a conflict,
+            every value, comma-separated.
         message: why it is left out.
+        distributions: the distributions that register the name (two or more
+            for a conflict).
     """
 
     name: str
     entry_point: str
     message: str
+    distributions: tuple[str, ...] = ()
+
+    @property
+    def conflict(self) -> bool:
+        """Whether more than one distribution registers this task name."""
+        return len(self.distributions) > 1
 
 
-def _check(name: str, obj: Any) -> TaskModel:
+def _dist_of(ep: Any) -> tuple[str, str | None]:
+    dist = getattr(ep, "dist", None)
+    if dist is None:
+        return "unknown distribution", None
+    return dist.name, dist.version
+
+
+def _label(ep: Any) -> str:
+    name, version = _dist_of(ep)
+    return f"{name} {version}" if version else name
+
+
+def _check(ep: Any) -> TaskModel:
+    obj = ep.load()
     if not isinstance(obj, TaskModel):
         raise TypeError(f"loads {type(obj).__name__}, not a TaskModel")
-    if obj.name != name:
-        raise ValueError(f"registered as {name!r} but the model is for {obj.name!r}")
+    if obj.name != ep.name:
+        raise ValueError(f"registered as {ep.name!r} but the model is for {obj.name!r}")
     obj.validate_level0()
-    return obj
+    distribution, version = _dist_of(ep)
+    return replace(obj, distribution=distribution, distribution_version=version)
+
+
+def _conflict_message(name: str, eps: list[Any]) -> str:
+    owners = " and ".join(f"{_label(ep)} ({ep.value})" for ep in eps)
+    return f"task {name!r} is registered by more than one package: {owners}"
+
+
+def _grouped(eps: Iterable[Any]) -> dict[str, list[Any]]:
+    out: dict[str, list[Any]] = {}
+    for ep in eps:
+        out.setdefault(ep.name, []).append(ep)
+    return out
 
 
 def discover_task_models() -> tuple[dict[str, TaskModel], list[TaskModelProblem]]:
     """Load every installed task model, keyed by task name.
 
-    Returns ``(models, problems)``. An entry point that fails to import, does not
-    load a :class:`TaskModel` for its own name, whose level-0 file is missing or
-    does not validate, or whose name is registered more than once (by any
-    distribution) is listed in ``problems`` and left out. Never raises because of
-    a task package.
+    Returns ``(models, problems)``. A task name registered more than once is a
+    conflict: none of its registrations is used, and the problem names every
+    distribution that registers it (nothing is dropped or overwritten silently).
+    An entry point that fails to import, does not load a :class:`TaskModel` for its
+    own name, or whose level-0 file is missing or does not validate is listed in
+    ``problems`` and left out. Never raises because of a task package. Each model
+    returned carries the distribution name and version that registered it.
     """
-    found: dict[str, list[tuple[str, TaskModel]]] = {}
+    models: dict[str, TaskModel] = {}
     problems: list[TaskModelProblem] = []
-    for ep in entry_points(group=ENTRY_POINT_GROUP):
+    for name, eps in sorted(_grouped(entry_points(group=ENTRY_POINT_GROUP)).items()):
+        dists = tuple(_label(ep) for ep in eps)
+        if len(eps) > 1:
+            problems.append(
+                TaskModelProblem(
+                    name,
+                    ", ".join(ep.value for ep in eps),
+                    _conflict_message(name, eps),
+                    dists,
+                )
+            )
+            continue
         try:
-            model = _check(ep.name, ep.load())
+            models[name] = _check(eps[0])
         except Exception as exc:
             problems.append(
-                TaskModelProblem(ep.name, ep.value, f"{type(exc).__name__}: {exc}")
+                TaskModelProblem(
+                    name, eps[0].value, f"{type(exc).__name__}: {exc}", dists
+                )
             )
-            continue
-        found.setdefault(ep.name, []).append((ep.value, model))
-    models: dict[str, TaskModel] = {}
-    for name, entries in sorted(found.items()):
-        if len(entries) > 1:
-            values = ", ".join(value for value, _ in entries)
-            problems.extend(
-                TaskModelProblem(name, value, f"registered more than once: {values}")
-                for value, _ in entries
-            )
-            continue
-        models[name] = entries[0][1]
     return models, problems
 
 
 def load_task_model(name: str) -> TaskModel:
-    """Load one task's model.
+    """Load one task's model, with the distribution that registers it.
 
     Raises:
-        TaskModelError: no package registers the task, or its registration cannot
-            be used (the message says why).
+        TaskModelError: no package registers the task, more than one does (the
+            message names each), or its registration cannot be used.
     """
     eps = [ep for ep in entry_points(group=ENTRY_POINT_GROUP) if ep.name == name]
     if not eps:
@@ -382,13 +427,13 @@ def load_task_model(name: str) -> TaskModel:
             f"(entry-point group {ENTRY_POINT_GROUP})"
         )
     if len(eps) > 1:
-        values = ", ".join(ep.value for ep in eps)
-        raise TaskModelError(f"task {name!r}: registered more than once: {values}")
+        raise TaskModelError(_conflict_message(name, eps))
     try:
-        return _check(name, eps[0].load())
+        return _check(eps[0])
     except TaskModelError:
         raise
     except Exception as exc:
         raise TaskModelError(
-            f"task {name!r}: cannot load {eps[0].value}: {type(exc).__name__}: {exc}"
+            f"task {name!r}: cannot load {eps[0].value} from {_label(eps[0])}: "
+            f"{type(exc).__name__}: {exc}"
         ) from exc

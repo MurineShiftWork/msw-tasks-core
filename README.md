@@ -44,7 +44,8 @@ equal through the flat view.
 
 - `TaskModel`: the registration (settings model, level-0 file, version, required roles,
   modes or presets) and `discover_task_models()`, which loads each entry point on its own,
-  so a broken task package fails that task only.
+  so a broken task package fails that task only; a task name registered by two
+  packages is a conflict naming both, and each model records its distribution and version.
 - shared settings blocks: barcode, cameras and reward sound, durations in seconds.
 - `FlatView` and `flat_settings_model()`: for tasks without a typed model, a permissive
   block that keeps the v2 key names, only the shared keys and units renamed, and the way back
