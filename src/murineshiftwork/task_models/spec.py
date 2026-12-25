@@ -271,7 +271,9 @@ class TaskModel:
             TaskModelError: the settings do not validate; the message names the task.
         """
         try:
-            _SETTINGS.validate_python(dict(settings))
+            # a procedure's settings are its own keys, not the settings envelope
+            if not self.procedure:
+                _SETTINGS.validate_python(dict(settings))
             shared = {} if self.procedure else _without_tasks(settings)
             return Validated(
                 shared=self.shared_model.model_validate(shared),

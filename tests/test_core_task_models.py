@@ -176,7 +176,7 @@ def test_defaults_resolve_as_level_0():
         RunRequest.session(setup="s", subject="_test_subject", task=model.name),
         package_defaults=model.defaults(),
         task_version=model.version,
-    )
+    ).run
     assert run.settings["barcode"]["bit_duration_s"] == 0.1
     assert run.settings["barcode"]["init_duration_s"] == 0.01
     assert run.defaults_sha256 == defaults_sha256(model.defaults())
