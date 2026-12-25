@@ -16,8 +16,8 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "msw-core>=1.1.2",
-    "msw-io",
+    "msw-core>=1.2.0a1",
+    "msw-io>=2.0.0a1",
     "pydantic>=2",
     "pybpod-api",
     "numpy",
