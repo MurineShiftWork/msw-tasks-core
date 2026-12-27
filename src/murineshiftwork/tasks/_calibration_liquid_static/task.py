@@ -12,6 +12,32 @@ from murineshiftwork.logic.config import update_valve_calibration
 from murineshiftwork.logic.task_process import TaskProcess, TaskRunner
 from tqdm import tqdm
 
+try:
+    from murineshiftwork.logic.config import last_calibration_refusal
+except ImportError:  # msw-core without the refusal reason
+    last_calibration_refusal = None
+
+
+def _not_written_message(valve_id, quality_ok: bool, force: bool) -> str:
+    """Why a valve calibration was not written, for the operator.
+
+    ``force_save_calibration`` overrides only the quality check: a refusal of a
+    calibration that passed it (or was forced) is the config's, which force cannot
+    override, so no rerun with force is suggested then.
+    """
+    if last_calibration_refusal is None:
+        return (
+            f"Valve {valve_id}: NOT written: validation failed. "
+            "Re-run with force_save_calibration=true to override."
+        )
+    reason = last_calibration_refusal() or "no reason given"
+    if quality_ok or force:
+        return f"Valve {valve_id}: NOT written: {reason}"
+    return (
+        f"Valve {valve_id}: NOT written: {reason}. "
+        "Re-run with force_save_calibration=true to override."
+    )
+
 
 class Task(TaskRunner):
     def run(self) -> None:
@@ -189,8 +215,7 @@ class Task(TaskRunner):
                     )
                 else:
                     logging.warning(
-                        f"Valve {valve_id}: NOT written: validation failed. "
-                        "Re-run with force_save_calibration=true to override."
+                        _not_written_message(valve_id, is_valid, force_save)
                     )
         else:
             logging.info(
