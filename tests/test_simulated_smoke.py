@@ -21,7 +21,6 @@ import murineshiftwork.tasks as tasks_pkg
 #: specific; a task leaves this table as soon as it can run on the simulator.
 NOT_SIMULATABLE = {
     "_calibration_sound_latency": "measures the sound card output through a Bpod BNC loopback",
-    "_test_video": "drives a network of camera hosts through the camera ensemble conductor",
 }
 
 _RUN = "from murineshiftwork.cli import run_cli; run_cli()"

@@ -1,15 +1,23 @@
+"""Video acquisition test: four two-second Bpod trials while every camera group records.
+
+The cameras are the run's camera session (the setup's camera groups through their
+backends), as in every task that records video; under ``--simulate`` the session is a
+stand-in that starts nothing.
+"""
+
 import logging
 import time
 from multiprocessing import Queue
-from pathlib import Path
 
-import numpy as np
+from murineshiftwork.hardware.camera.session import CameraSession
 from murineshiftwork.logic.task_process import TaskProcess, TaskRunner
 from pybpodapi.protocol import Bpod
 from pybpodapi.state_machine import StateMachine
-from rpi_camera_ensemble.conductor.conductor import Conductor
-from rpi_camera_ensemble.config.acquisition import EnsembleAcquisitionConfig
-from rpi_camera_ensemble.config.conductor import ConductorConfig
+
+try:
+    from murineshiftwork.logic.errors import RunRefusedError
+except ImportError:  # an msw-core without it: the refusal is a plain ValueError
+    RunRefusedError = ValueError  # type: ignore[misc,assignment]
 
 
 class Task(TaskRunner):
@@ -36,21 +44,7 @@ class Task(TaskRunner):
 
             if not self.bpod.run_state_machine(sma):
                 logging.warning("No data returned.")
-                self.input_kwargs["objects"]["kill_queue"].put(True)
                 break
-
-            self.input_kwargs["objects"]["data_queue"].put(
-                {
-                    "trial_index": trial_index,
-                    "moving_average": np.random.randint(0, 1),
-                    "block_probability_left": 1,
-                    "block_probability_right": 0.35,
-                    "choice": np.random.randint(-1, 1),
-                    "rewarded": 0,
-                    "was_stop": 0,
-                    "punished": 0,
-                }
-            )
 
             trial_index += 1
 
@@ -60,50 +54,32 @@ class Task(TaskRunner):
 
 def run_task(**args_dict):
     """Task: test video."""
-    dq = Queue()
-    kq = Queue()
-    args_dict.update(
-        {
-            "objects": {
-                "data_queue": dq,
-                "kill_queue": kq,
-            },
-        },
-    )
-    args_dict.update({"auto_start": False})
+    args_dict.update({"objects": {"kill_queue": Queue()}, "auto_start": False})
 
-    ensemble_cfg_file = args_dict["config_file_camera"]
-    assert Path(ensemble_cfg_file).exists(), (
-        f"Camera config not found: {ensemble_cfg_file}"
-    )
-    ensemble_cfg = EnsembleAcquisitionConfig.from_yaml(path=ensemble_cfg_file)
-    conductor_cfg = ConductorConfig(data_dir=args_dict.get("out_path"))
-    conductor = Conductor(config=conductor_cfg, ensemble_config=ensemble_cfg)
-    conductor.start()
-    conductor.setup_agents()
-
-    with TaskProcess(**args_dict) as tp:
-        conductor.initialize_acquisition(
-            acquisition_path=tp.session_paths["session_folder_relative"],
-            acquisition_name=tp.session_paths["session_basename"],
+    cameras = CameraSession.from_run(args_dict, record_video=True)
+    if not cameras:
+        raise RunRefusedError(
+            "_test_video records video, but the setup has no camera group: "
+            "add one to the setup's cameras"
         )
-        conductor.start_preview()
-        conductor.start_recording()
+    cameras.open()
 
-        time.sleep(5)
+    try:
+        with TaskProcess(**args_dict) as tp:
+            cameras.start(tp.session_paths)
+            time.sleep(5)
 
-        tp.run_task()
-        while tp.is_running():
-            try:
-                time.sleep(1)
-            except KeyboardInterrupt:
-                kq.put(True)
-                tp.stop_task()
+            tp.run_task()
+            while tp.is_running():
+                try:
+                    time.sleep(1)
+                except KeyboardInterrupt:
+                    tp.stop_task()
 
-        conductor.stop_acquisition()
-        conductor.stop()
-
-        time.sleep(1)
+            cameras.stop("completed")
+            time.sleep(1)
+    finally:
+        cameras.stop("aborted")  # no-op once stopped
 
 
 if __name__ == "__main__":
