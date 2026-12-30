@@ -48,3 +48,21 @@ def test_all_cycles_run_without_errors():
     with patch("murineshiftwork.tasks._test_flush_valves.task.StateMachine"):
         task.run()
     assert calls["n"] == 10
+
+
+def test_a_sequential_flush_keeps_the_valve_order():
+    bpod = MagicMock()
+    bpod.run_state_machine.return_value = True
+    settings = {
+        "settings.task.patched": {
+            "VALVE_NUMBERS": [2, 1, 6, 3, 7],
+            "N_FLUSH_CYCLES": 1,
+            "INTER_FLUSH_INTERVAL_S": 0,
+            "FLUSH_VALVES_SEQUENTIALLY": True,
+        }
+    }
+    task = Task(bpod=bpod, **settings)
+    opened = []
+    with patch.object(Task, "_flush_valves", lambda self, v, t: opened.append(v)):
+        task.run()
+    assert opened == [[2], [1], [6], [3], [7]]
