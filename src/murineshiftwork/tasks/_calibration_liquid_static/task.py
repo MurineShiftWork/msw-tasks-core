@@ -39,6 +39,35 @@ def _not_written_message(valve_id, quality_ok: bool, force: bool) -> str:
     )
 
 
+def _records_calibration(config_dir: str, setup_name: str) -> bool:
+    """Whether a valve calibration has somewhere to go.
+
+    In a schema 3 run the run's state recorder takes it, wherever the run's state
+    goes (the tree's ``state/``, or returned for a run from ``-f`` files alone, which
+    has no config dir). A v2 run writes the setup file of ``config_dir``.
+    """
+    if not setup_name or setup_name.startswith("unknown_"):
+        return False
+    return bool(config_dir) or _schema3_run()
+
+
+def _schema3_run() -> bool:
+    try:
+        from murineshiftwork.logic.state_v3 import active_recorder
+    except ImportError:  # msw-core without schema 3 runs
+        return False
+    return active_recorder() is not None
+
+
+def _written_message(valve_id, setup_name: str, n_points: int) -> str:
+    where = (
+        "recorded as a state update of the run"
+        if _schema3_run()
+        else f"written to {setup_name}.yaml"
+    )
+    return f"Valve {valve_id}: {where} ({n_points} points)"
+
+
 class Task(TaskRunner):
     def run(self) -> None:
         s = self.input_kwargs.get("settings.task.patched", {})
@@ -187,7 +216,7 @@ class Task(TaskRunner):
         calibration.save(overwrite=True)
         calibration.save_calibration_plot()
 
-        if config_dir and setup_name and not setup_name.startswith("unknown_"):
+        if _records_calibration(config_dir, setup_name):
             for valve_id in VALVES_TO_CALIBRATE:
                 try:
                     new_cal = calibration.to_valve_calibration(valve_id)
@@ -210,8 +239,7 @@ class Task(TaskRunner):
                 )
                 if written:
                     logging.info(
-                        f"Valve {valve_id}: written to {setup_name}.yaml "
-                        f"({len(new_cal.points)} points, updated {new_cal.updated})"
+                        _written_message(valve_id, setup_name, len(new_cal.points))
                     )
                 else:
                     logging.warning(

@@ -47,3 +47,33 @@ def test_older_core_keeps_the_previous_text(name, monkeypatch):
     monkeypatch.setattr(task, "last_calibration_refusal", None)
     msg = task._not_written_message(1, quality_ok=True, force=False)
     assert "validation failed" in msg
+
+
+@pytest.fixture
+def recorder(monkeypatch):
+    """A schema 3 run's state recorder is active (or not, with ``None``)."""
+    state_v3 = pytest.importorskip("murineshiftwork.logic.state_v3")
+
+    def install(active):
+        monkeypatch.setattr(state_v3, "active_recorder", lambda: active)
+
+    return install
+
+
+@pytest.mark.parametrize("name", TASKS)
+def test_a_schema3_run_without_a_tree_still_records_the_calibration(name, recorder):
+    task = _task(name)
+    recorder(object())
+    assert task._records_calibration("", "setup-x")
+    assert "recorded as a state update" in task._written_message(1, "setup-x", 5)
+
+
+@pytest.mark.parametrize("name", TASKS)
+def test_a_v2_run_needs_a_config_dir_and_a_named_setup(name, recorder):
+    task = _task(name)
+    recorder(None)
+    assert task._records_calibration("cfg", "setup-x")
+    assert not task._records_calibration("", "setup-x")
+    assert not task._records_calibration("cfg", "unknown_setup")
+    assert not task._records_calibration("cfg", "")
+    assert "written to setup-x.yaml" in task._written_message(1, "setup-x", 5)
