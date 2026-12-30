@@ -205,6 +205,6 @@ def test_entry_points_import_no_task_or_hardware_code():
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     modules = json.loads(out.stdout)
-    assert any(m.endswith("._test_video.model") for m in modules)
+    assert any(m.endswith("._test_minimal_task.model") for m in modules)
     loaded = [m for m in modules if m.startswith(HEAVY) or _task_code(m)]
     assert loaded == []
