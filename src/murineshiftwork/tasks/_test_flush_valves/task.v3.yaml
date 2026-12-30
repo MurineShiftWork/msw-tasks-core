@@ -1,8 +1,10 @@
 ---
 # Level 0 of _test_flush_valves: the package defaults of a procedure in the v3 config shape. A
-# procedure run resolves package < procedures.<p>.settings < preset < --set; the valves
-# come from the box. task.yaml beside it is the v2 form, read by the v2 code path until
-# the cutover; the two hold the same values in their own units.
+# procedure run resolves package < procedures.<p>.settings < preset < --set. The package
+# presets carry no valve list: they open every valve the box declares, ascending, so one
+# preset serves boxes with different valves. A site preset may name its own list and
+# order. task.yaml beside it is the v2 form, read by the v2 code path until the cutover;
+# the two hold the same values in their own units.
 schema_version: 3
 procedures:
   flush:
@@ -15,19 +17,16 @@ procedures:
       sequential: false
     presets:
       fill:
-        valves: [2, 1, 6, 3, 7]
         open_s: 8.0
         cycles: 3
         pause_s: 2.0
         sequential: true
       wash:
-        valves: [2, 1, 6, 3, 7]
         open_s: 2.0
         cycles: 30
         pause_s: 0.5
         sequential: true
       test:
-        valves: [2, 1, 6, 3, 7]
         open_s: 2.5
         cycles: 1
         pause_s: 0.5

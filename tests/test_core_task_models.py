@@ -139,6 +139,22 @@ def test_flush_presets_are_in_seconds():
         model.validate_settings({"VALVE_NUMBERS": [1, 3]})
 
 
+def test_flush_package_presets_take_the_box_valves():
+    model = _model("_test_flush_valves")
+    expected = {
+        "fill": (8.0, 3, 2.0),
+        "wash": (2.0, 30, 0.5),
+        "test": (2.5, 1, 0.5),
+    }
+    assert set(model.modes()) == set(expected)
+    for name, preset in model.modes().items():
+        assert "valves" not in preset, name
+        assert preset["sequential"] is True, name
+        assert (preset["open_s"], preset["cycles"], preset["pause_s"]) == expected[name]
+    for name, block in _v2("_test_flush_valves")["mode"].items():
+        assert "VALVE_NUMBERS" not in block, name
+
+
 def test_barcode_task_reads_the_shared_barcode_block():
     model = _model("_test_barcode_iti")
     settings = _merged(

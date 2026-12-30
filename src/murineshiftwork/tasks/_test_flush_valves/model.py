@@ -1,9 +1,10 @@
 """Settings model and level-0 defaults of the valve flush (``_test_flush_valves``).
 
-A maintenance procedure in v3 (``procedures.flush``), its modes are presets. A preset
-may name its own ``valves``, flushed in that order when ``sequential``; without one,
-bind gives ``VALVE_NUMBERS`` as every valve the box declares (all its connected valves
-and pumps), ascending.
+A maintenance procedure in v3 (``procedures.flush``), its modes are presets. A site
+preset may name its own ``valves``, flushed in that order when ``sequential``; without
+one, bind gives ``VALVE_NUMBERS`` as every valve the box declares (all its connected
+valves and pumps), ascending. The package presets (``fill``, ``wash``, ``test``) name
+none, so they suit any box.
 """
 
 from murineshiftwork.components import Seconds
