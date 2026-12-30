@@ -217,6 +217,35 @@ def _suggest_additional_times(
 # Task
 
 
+def _records_calibration(config_dir: str, setup_name: str) -> bool:
+    """Whether a valve calibration has somewhere to go.
+
+    In a schema 3 run the run's state recorder takes it, wherever the run's state
+    goes (the tree's ``state/``, or returned for a run from ``-f`` files alone, which
+    has no config dir). A v2 run writes the setup file of ``config_dir``.
+    """
+    if not setup_name or setup_name.startswith("unknown_"):
+        return False
+    return bool(config_dir) or _schema3_run()
+
+
+def _schema3_run() -> bool:
+    try:
+        from murineshiftwork.logic.state_v3 import active_recorder
+    except ImportError:  # msw-core without schema 3 runs
+        return False
+    return active_recorder() is not None
+
+
+def _written_message(valve_id, setup_name: str, n_points: int) -> str:
+    where = (
+        "recorded as a state update of the run"
+        if _schema3_run()
+        else f"written to {setup_name}.yaml"
+    )
+    return f"Valve {valve_id}: {where} ({n_points} points)"
+
+
 class Task(TaskRunner):
     """Adaptive valve-calibration task."""
 
@@ -346,7 +375,7 @@ class Task(TaskRunner):
     def _write_valve_to_yaml(
         self, valve_id, calibration, config_dir, setup_name, force_save
     ):
-        if not (config_dir and setup_name and not setup_name.startswith("unknown_")):
+        if not _records_calibration(config_dir, setup_name):
             return
         try:
             new_cal = calibration.to_valve_calibration(valve_id)
@@ -365,9 +394,7 @@ class Task(TaskRunner):
             force=force_save,
         )
         if written:
-            logging.info(
-                f"Valve {valve_id}: written to {setup_name}.yaml ({len(new_cal.points)} points)"
-            )
+            logging.info(_written_message(valve_id, setup_name, len(new_cal.points)))
         else:
             logging.warning(_not_written_message(valve_id, is_valid, force_save))
 
