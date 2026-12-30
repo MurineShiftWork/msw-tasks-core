@@ -305,10 +305,13 @@ def test_a_name_registered_twice_is_a_conflict_naming_both(monkeypatch):
         monkeypatch,
         ("_test_bpod_connect", GOOD, "pkg-a"),
         ("_test_bpod_connect", GOOD, "pkg-b"),
-        ("_test_video", "murineshiftwork.tasks._test_video.model:TASK_MODEL"),
+        (
+            "_test_minimal_task",
+            "murineshiftwork.tasks._test_minimal_task.model:TASK_MODEL",
+        ),
     )
     models, problems = discover_task_models()
-    assert sorted(models) == ["_test_video"]
+    assert sorted(models) == ["_test_minimal_task"]
     (problem,) = problems
     assert problem.conflict
     assert problem.distributions == ("pkg-a 1.2.3", "pkg-b 1.2.3")

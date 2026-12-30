@@ -30,7 +30,6 @@ Requires `murineshiftwork` to be installed.
 - `_test_ttl_barcodes` - TTL barcode encoding/decoding test
 - `_test_ttl_outputs` - BNC TTL output test
 - `_test_barcode_iti` - barcode-in-ITI timing test
-- `_test_video` - video acquisition smoke test
 
 ## Config v3 task models
 
