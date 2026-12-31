@@ -23,6 +23,12 @@ NOT_SIMULATABLE = {
     "_calibration_sound_latency": "measures the sound card output through a Bpod BNC loopback",
 }
 
+#: Settings a schema 3 run's bind gives the task and this config-less run cannot: the flush
+#: has no fallback valve list and refuses a run without one.
+RUN_SETTINGS = {
+    "_test_flush_valves": ["-ts", "VALVE_NUMBERS=[1,3]"],
+}
+
 _RUN = "from murineshiftwork.cli import run_cli; run_cli()"
 _TIMEOUT_S = 120
 
@@ -63,6 +69,7 @@ def test_task_runs_to_completion_on_the_simulator(task, tmp_path):
             "_test_subject",
             "-o",
             str(tmp_path / "out"),
+            *RUN_SETTINGS.get(task, []),
         ],
         stdin=subprocess.DEVNULL,
         capture_output=True,
@@ -76,3 +83,4 @@ def test_task_runs_to_completion_on_the_simulator(task, tmp_path):
 
 def test_exclusions_name_existing_tasks():
     assert set(NOT_SIMULATABLE) <= set(_task_names())
+    assert set(RUN_SETTINGS) <= set(_task_names())
