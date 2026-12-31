@@ -6,13 +6,33 @@ from pybpodapi.bpod import Bpod
 from pybpodapi.exceptions.bpod_error import BpodErrorException
 from pybpodapi.state_machine import StateMachine
 
+try:  # msw run prints it in one line
+    from murineshiftwork.logic.errors import RunRefusedError
+except ImportError:  # an msw-core without it: still a refusal, as a plain error
+    RunRefusedError = ValueError  # type: ignore[misc,assignment]
+
+
+def flush_valves(settings: dict) -> list[int]:
+    """The valves to flush, as bind resolved them; refuses a run that names none.
+
+    There is no fallback list: the valves are a fact of the box, so a run handed no list
+    (an msw-core too old to resolve the box's valves) must not open a guessed set.
+    """
+    valves = settings.get("VALVE_NUMBERS")
+    if not valves:
+        raise RunRefusedError(
+            "flush: no valve list in the run's settings (VALVE_NUMBERS); this msw-core "
+            "does not resolve the box's valves: upgrade msw-core"
+        )
+    return [int(v) for v in valves]
+
 
 class Task(TaskRunner):
     def run(self):
         s = self.input_kwargs.get("settings.task.patched", {})
 
         valve_opening_time_ms = float(s.get("VALVE_OPENING_TIME_MS", 50.0))
-        valve_numbers = list(s.get("VALVE_NUMBERS", [1, 3]))
+        valve_numbers = flush_valves(s)
         n_flush_cycles = int(s.get("N_FLUSH_CYCLES", 1))
         inter_flush_interval_s = float(s.get("INTER_FLUSH_INTERVAL_S", 1.0))
         flush_sequentially = bool(s.get("FLUSH_VALVES_SEQUENTIALLY", False))
@@ -84,6 +104,7 @@ class Task(TaskRunner):
 
 
 def run_task(**kwargs):
+    flush_valves(kwargs.get("settings.task.patched", {}))  # refuse before any hardware
     with TaskProcess(**kwargs) as tp:
         while tp.is_running():
             try:
